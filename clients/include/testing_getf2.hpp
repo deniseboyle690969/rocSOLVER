@@ -131,6 +131,7 @@ template <typename T> rocblas_status testing_getf2(Arguments argus) {
       // error encountered - we expect the same to happen from the GPU!
       if (retGPU == rocblas_status_success) {
         fprintf(stderr, "rocBLAS should fail also but doesn't!");
+        return rocblas_status_internal_error;
       }
     } else {
       CHECK_ROCBLAS_ERROR(retGPU);
@@ -147,6 +148,7 @@ template <typename T> rocblas_status testing_getf2(Arguments argus) {
         if (refPiv != gpuPiv) {
           cerr << "reference pivot " << j << ": " << refPiv << " vs " << gpuPiv
                << endl;
+          return rocblas_status_internal_error;
         }
       }
 
