@@ -19,21 +19,23 @@ using namespace std;
 
 typedef std::tuple<vector<int>, vector<int>> getf2_getrf_tuple;
 
+// **** ONLY TESTING NORMNAL USE CASES
+//      I.E. WHEN STRIDEA >= LDA*N AND STRIDEP >= MIN(M,N) ****
+
 // vector of vector, each vector is a {M, lda};
 const vector<vector<int>> matrix_size_range = {
-    {0, 1}, {-1, 1}, {20, 5}, {32, 32}, {50, 50}, {70, 100}
+    {0, 1}, {-1, 1}, {20, 5}, {50, 50}, {70, 100}
 };
 
 // each is a {N, stP}
 // if stP == 0: stridep is min(M,N)
 // if stP == 1: stridep > min(M,N)
-// if stP == -1: stridep is invalid (< min(M,N))
 const vector<vector<int>> n_size_range = {
-    {-1, 0}, {0, 0}, {16, -1}, {20, 0}, {40, 1}, {100, 0}
+    {-1, 0}, {0, 0}, {20, 0}, {40, 1}, {100, 0}
 };
 
 const vector<vector<int>> large_matrix_size_range = {
-    {192, 192}, {640, 640}, {1000, 1024}, {2547, 2547},
+    {192, 192}, {640, 640}, {1000, 1024}, 
 };
 
 const vector<vector<int>> large_n_size_range = {
@@ -74,7 +76,7 @@ TEST_P(LUfact_b, getf2_batched_float) {
   // if not success, then the input argument is problematic, so detect the error
   // message
   if (status != rocblas_status_success) {
-    if (arg.M < 0 || arg.N < 0 || arg.lda < arg.M || arg.bsp < min(arg.M, arg.N)) {
+    if (arg.M < 0 || arg.N < 0 || arg.lda < arg.M) {
       EXPECT_EQ(rocblas_status_invalid_size, status);
     } else {
       cerr << "unknown error...";
@@ -91,7 +93,7 @@ TEST_P(LUfact_b, getf2_batched_double) {
   // if not success, then the input argument is problematic, so detect the error
   // message
   if (status != rocblas_status_success) {
-    if (arg.M < 0 || arg.N < 0 || arg.lda < arg.M || arg.bsp < min(arg.M, arg.N)) {
+    if (arg.M < 0 || arg.N < 0 || arg.lda < arg.M) {
       EXPECT_EQ(rocblas_status_invalid_size, status);
     } else {
       cerr << "unknown error...";
@@ -108,7 +110,7 @@ TEST_P(LUfact_b, getrf_batched_float) {
   // if not success, then the input argument is problematic, so detect the error
   // message
   if (status != rocblas_status_success) {
-    if (arg.M < 0 || arg.N < 0 || arg.lda < arg.M || arg.bsp < min(arg.M, arg.N)) {
+    if (arg.M < 0 || arg.N < 0 || arg.lda < arg.M) {
       EXPECT_EQ(rocblas_status_invalid_size, status);
     } else {
       cerr << "unknown error...";
@@ -125,7 +127,7 @@ TEST_P(LUfact_b, getrf_batched_double) {
   // if not success, then the input argument is problematic, so detect the error
   // message
   if (status != rocblas_status_success) {
-    if (arg.M < 0 || arg.N < 0 || arg.lda < arg.M || arg.bsp < min(arg.M, arg.N)) {
+    if (arg.M < 0 || arg.N < 0 || arg.lda < arg.M) {
       EXPECT_EQ(rocblas_status_invalid_size, status);
     } else {
       cerr << "unknown error...";

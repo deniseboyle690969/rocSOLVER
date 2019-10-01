@@ -26,6 +26,9 @@
 
 using namespace std;
 
+// **** THIS FUNCTION ONLY TESTS NORMNAL USE CASE
+//      I.E. WHEN STRIDEA >= LDA*N AND STRIDEP >= MIN(M,N) ****
+
 template <typename T, int getrf> 
 rocblas_status testing_getf2_getrf_strided_batched(Arguments argus) {
     rocblas_int M = argus.M;
@@ -42,7 +45,7 @@ rocblas_status testing_getf2_getrf_strided_batched(Arguments argus) {
     rocblas_handle handle = unique_ptr_handle->handle;
 
     // check invalid size and quick return
-    if (M < 1 || N < 1 || lda < M || batch_count < 1 || strideA < lda*N || stridep < min(M,N)) {
+    if (M < 1 || N < 1 || lda < M || batch_count < 1) {
         auto dA_managed = rocblas_unique_ptr{rocblas_test::device_malloc(sizeof(T) * safe_size), rocblas_test::device_free};
         T *dA = (T *)dA_managed.get();
 
