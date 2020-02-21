@@ -20,7 +20,7 @@
 #include "../auxiliary/rocauxiliary_larft.hpp"
 
 template <typename T, typename U>
-__global__ void set_zero(const rocblas_int n, const rocblas_int kk, U A,
+__global__ void set_zero_col(const rocblas_int n, const rocblas_int kk, U A,
                          const rocsolver_int shiftA, const rocsolver_int lda, const rocsolver_int strideA)
 {
     const auto blocksizex = hipBlockDim_x;
@@ -73,7 +73,7 @@ rocblas_status rocsolver_orgqr_template(rocsolver_handle handle, const rocsolver
     if (kk < n) {
         blocksx = (kk - 1)/32 + 1;
         blocksy = (n- kk - 1)/32 + 1;
-        hipLaunchKernelGGL(set_zero<T>,dim3(blocksx,blocksy,batch_count),dim3(32,32),0,stream,
+        hipLaunchKernelGGL(set_zero_col<T>,dim3(blocksx,blocksy,batch_count),dim3(32,32),0,stream,
                            n,kk,A,shiftA,lda,strideA);
         
         rocsolver_org2r_template<T>(handle, m - kk, n - kk, k - kk, 
@@ -105,7 +105,7 @@ rocblas_status rocsolver_orgqr_template(rocsolver_handle handle, const rocsolver
         if (j > 0) {
             blocksx = (j - 1)/32 + 1;
             blocksy = (jb - 1)/32 + 1;
-            hipLaunchKernelGGL(set_zero<T>,dim3(blocksx,blocksy,batch_count),dim3(32,32),0,stream,
+            hipLaunchKernelGGL(set_zero_col<T>,dim3(blocksx,blocksy,batch_count),dim3(32,32),0,stream,
                                j+jb,j,A,shiftA,lda,strideA);
         }
         rocsolver_org2r_template<T>(handle, m - j, jb, jb, 

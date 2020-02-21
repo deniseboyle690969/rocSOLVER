@@ -55,15 +55,15 @@ Arguments setup_arguments_org(orgqr_tuple tup)
     return arg;
 }
 
-class OrthoMaxGen : public ::TestWithParam<orgqr_tuple> {
+class OrthoColGen : public ::TestWithParam<orgqr_tuple> {
 protected:
-    OrthoMaxGen() {}
-    virtual ~OrthoMaxGen() {}
+    OrthoColGen() {}
+    virtual ~OrthoColGen() {}
     virtual void SetUp() {}
     virtual void TearDown() {}
 };
 
-TEST_P(OrthoMaxGen, org2r_float) {
+TEST_P(OrthoColGen, org2r_float) {
     Arguments arg = setup_arguments_org(GetParam());
 
     rocblas_status status = testing_org2r_orgqr<float,0>(arg);
@@ -79,7 +79,7 @@ TEST_P(OrthoMaxGen, org2r_float) {
     }
 }
 
-TEST_P(OrthoMaxGen, org2r_double) {
+TEST_P(OrthoColGen, org2r_double) {
     Arguments arg = setup_arguments_org(GetParam());
 
     rocblas_status status = testing_org2r_orgqr<double,0>(arg);
@@ -95,7 +95,7 @@ TEST_P(OrthoMaxGen, org2r_double) {
     }
 }
 
-TEST_P(OrthoMaxGen, orgqr_float) {
+TEST_P(OrthoColGen, orgqr_float) {
     Arguments arg = setup_arguments_org(GetParam());
 
     rocblas_status status = testing_org2r_orgqr<float,1>(arg);
@@ -111,7 +111,7 @@ TEST_P(OrthoMaxGen, orgqr_float) {
     }
 }
 
-TEST_P(OrthoMaxGen, orgqr_double) {
+TEST_P(OrthoColGen, orgqr_double) {
     Arguments arg = setup_arguments_org(GetParam());
 
     rocblas_status status = testing_org2r_orgqr<double,1>(arg);
@@ -128,10 +128,10 @@ TEST_P(OrthoMaxGen, orgqr_double) {
 }
 
 
-INSTANTIATE_TEST_CASE_P(daily_lapack, OrthoMaxGen,
+INSTANTIATE_TEST_CASE_P(daily_lapack, OrthoColGen,
                         Combine(ValuesIn(large_m_size_range),
                                 ValuesIn(large_n_size_range)));
 
-INSTANTIATE_TEST_CASE_P(checkin_lapack, OrthoMaxGen,
+INSTANTIATE_TEST_CASE_P(checkin_lapack, OrthoColGen,
                         Combine(ValuesIn(m_size_range),
                                 ValuesIn(n_size_range)));
