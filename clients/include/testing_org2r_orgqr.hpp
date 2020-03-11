@@ -86,7 +86,7 @@ rocblas_status testing_org2r_orgqr(Arguments argus) {
         }
     }
     //Compute QR factorization
-    cblas_geqrf<T>(M, N, hA.data(), lda, hIpiv.data(), hW.data()); 
+    cblas_geqrf<T>(M, N, hA.data(), lda, hIpiv.data(), hW.data(), N); 
 
     // copy data from CPU to device
     CHECK_HIP_ERROR(hipMemcpy(dA, hA.data(), sizeof(T) * size_A, hipMemcpyHostToDevice));
