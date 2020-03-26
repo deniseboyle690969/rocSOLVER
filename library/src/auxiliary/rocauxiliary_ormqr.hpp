@@ -100,6 +100,8 @@ rocblas_status rocsolver_ormqr_template(rocsolver_handle handle, const rocsolver
                                  C, shiftC + idx2D(ic,jc,ldc),ldc,strideC,
                                  batch_count);
     }
+
+    hipFree(work);
  
     return rocblas_status_success;
 }

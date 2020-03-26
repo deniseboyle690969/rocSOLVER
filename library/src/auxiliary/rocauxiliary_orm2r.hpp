@@ -90,6 +90,8 @@ rocblas_status rocsolver_orm2r_template(rocsolver_handle handle, const rocsolver
         // restore original value of A(i,i)
         hipLaunchKernelGGL(restore_diag,dim3(batch_count,1,1),dim3(1,1,1),0,stream,diag,A,shiftA+idx2D(i,i,lda),strideA);
     }
+
+    hipFree(diag);    
  
     return rocblas_status_success;
 }
