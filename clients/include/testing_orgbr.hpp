@@ -167,10 +167,10 @@ rocblas_status testing_orgbr(Arguments argus) {
         int cold_calls = 2;
 
         for(int iter = 0; iter < cold_calls; iter++)
-//            rocsolver_orgbr<T>(handle, storev, M, N, K, dA, lda, dIpiv);
+            rocsolver_orgbr<T>(handle, storev, M, N, K, dA, lda, dIpiv);
         gpu_time_used = get_time_us();
         for(int iter = 0; iter < hot_calls; iter++)
-//            rocsolver_orgbr<T>(handle, storev, M, N, K, dA, lda, dIpiv);
+            rocsolver_orgbr<T>(handle, storev, M, N, K, dA, lda, dIpiv);
         gpu_time_used = (get_time_us() - gpu_time_used) / hot_calls;       
         
         // only norm_check return an norm error, unit check won't return anything
