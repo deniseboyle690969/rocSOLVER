@@ -114,10 +114,11 @@ void getf2_getrf_initData(const rocblas_handle handle,
 {
     if (CPU)
     {
+        T tmp;
         rocblas_init<T>(hA, true);
 
-        // scale A to avoid singularities 
         for (rocblas_int b = 0; b < bc; ++b) {
+            // scale A to avoid singularities 
             for (rocblas_int i = 0; i < m; i++) {
                 for (rocblas_int j = 0; j < n; j++) {
                     if (i == j)
@@ -126,6 +127,18 @@ void getf2_getrf_initData(const rocblas_handle handle,
                         hA[b][i + j * lda] -= 4;
                 }
             }
+    
+            // shuffle rows to test pivoting
+            // always the same permuation for debugging purposes
+            for (rocblas_int i = 0; i < m/2; i++) {
+                for (rocblas_int j = 0; j < n; j++) {
+                    tmp = hA[b][i+j*lda];
+                    hA[b][i+j*lda] = hA[b][m-1-i+j*lda];
+                    hA[b][m-1-i+j*lda] = tmp;
+                }
+            }
+    
+            // (TODO: add some singular matrices)  
         }
     }
 
@@ -147,22 +160,24 @@ void getf2_getrf_getError(const rocblas_handle handle,
                         Ud &dIpiv, 
                         const rocblas_stride stP, 
                         Ud &dinfo,
-                        const rocblas_int bc,
+                        const rocblas_int bc, 
                         Th &hA, 
                         Th &hARes, 
                         Uh &hIpiv, 
+                        Uh &hIpivRes,
                         Uh &hinfo,
                         double *max_err)
 {
     // input data initialization 
     getf2_getrf_initData<true,true,T>(handle, m, n, dA, lda, stA, dIpiv, stP, dinfo, bc, 
                                      hA, hIpiv, hinfo);
-
+    
     // execute computations
     // GPU lapack
     CHECK_ROCBLAS_ERROR(rocsolver_getf2_getrf(STRIDED,GETRF,handle, m, n, dA.data(), lda, stA, dIpiv.data(), stP, dinfo.data(), bc));
     CHECK_HIP_ERROR(hARes.transfer_from(dA));
-
+    CHECK_HIP_ERROR(hIpivRes.transfer_from(dIpiv));
+    
     // CPU lapack
     for (rocblas_int b = 0; b < bc; ++b) {
         GETRF ?
@@ -180,6 +195,14 @@ void getf2_getrf_getError(const rocblas_handle handle,
     for (rocblas_int b = 0; b < bc; ++b) {
         err = norm_error('F',m,n,lda,hA[b],hARes[b]);
         *max_err = err > *max_err ? err : *max_err;
+    
+        // also check pivoting (count the number of incorrect pivots)
+        err = 0;
+        for (rocblas_int i = 0; i < min(m,n); ++i)
+            if (hIpiv[b][i] != hIpivRes[b][i]) err++; 
+        *max_err = err > *max_err ? err : *max_err;
+    
+        // (TODO: check info for singularities)
     }
 }
 
@@ -194,24 +217,28 @@ void getf2_getrf_getPerfData(const rocblas_handle handle,
                         Ud &dIpiv, 
                         const rocblas_stride stP, 
                         Ud &dinfo,
-                        const rocblas_int bc, const rocblas_int pivot,
+                        const rocblas_int bc, 
                         Th &hA, 
                         Uh &hIpiv, 
                         Uh &hinfo,
                         double *gpu_time_used,
                         double *cpu_time_used,
-                        const rocblas_int hot_calls)
+                        const rocblas_int hot_calls,
+                        const bool perf)
 {
-    // cpu-lapack performance
-    getf2_getrf_initData<true,false,T>(handle, m, n, dA, lda, stA, dIpiv, stP, dinfo, bc, 
+    if (!perf) {
+        // cpu-lapack performance (only if not in perf mode)
+        getf2_getrf_initData<true,false,T>(handle, m, n, dA, lda, stA, dIpiv, stP, dinfo, bc, 
                                      hA, hIpiv, hinfo);
-    *cpu_time_used = get_time_us();
-    for (rocblas_int b = 0; b < bc; ++b) {
-        GETRF ?
-            cblas_getrf<T>(m, n, hA[b], lda, hIpiv[b], hinfo[b]):
-            cblas_getf2<T>(m, n, hA[b], lda, hIpiv[b], hinfo[b]);
+        *cpu_time_used = get_time_us();
+        for (rocblas_int b = 0; b < bc; ++b) {
+            GETRF ?
+                cblas_getrf<T>(m, n, hA[b], lda, hIpiv[b], hinfo[b]):
+                cblas_getf2<T>(m, n, hA[b], lda, hIpiv[b], hinfo[b]);
+        }
+        *cpu_time_used = get_time_us() - *cpu_time_used;
     }
-    *cpu_time_used = get_time_us() - *cpu_time_used;
+
     getf2_getrf_initData<true,false,T>(handle, m, n, dA, lda, stA, dIpiv, stP, dinfo, bc, 
                                      hA, hIpiv, hinfo);
 
@@ -221,7 +248,7 @@ void getf2_getrf_getPerfData(const rocblas_handle handle,
         getf2_getrf_initData<false,true,T>(handle, m, n, dA, lda, stA, dIpiv, stP, dinfo, bc, 
                                         hA, hIpiv, hinfo);
 
-        CHECK_ROCBLAS_ERROR(rocsolver_getf2_getrf(STRIDED,GETRF,handle, m, n, dA.data(), lda, stA, dIpiv.data(), stP, dinfo.data(), bc, pivot));
+        CHECK_ROCBLAS_ERROR(rocsolver_getf2_getrf(STRIDED,GETRF,handle, m, n, dA.data(), lda, stA, dIpiv.data(), stP, dinfo.data(), bc));
     }
         
     // gpu-lapack performance
@@ -232,7 +259,7 @@ void getf2_getrf_getPerfData(const rocblas_handle handle,
                                         hA, hIpiv, hinfo);
         
         start = get_time_us();
-        rocsolver_getf2_getrf(STRIDED,GETRF,handle, m, n, dA.data(), lda, stA, dIpiv.data(), stP, dinfo.data(), bc, pivot);
+        rocsolver_getf2_getrf(STRIDED,GETRF,handle, m, n, dA.data(), lda, stA, dIpiv.data(), stP, dinfo.data(), bc);
         *gpu_time_used += get_time_us() - start;
     }
     *gpu_time_used /= hot_calls;
@@ -251,9 +278,9 @@ void testing_getf2_getrf(Arguments argus)
     rocblas_stride stP = argus.bsp;
     rocblas_int bc = argus.batch_count;
     rocblas_int hot_calls = argus.iters;
-    rocblas_int pivot = argus.pivot;
 
-    rocblas_stride stARes = argus.unit_check || argus.norm_check ? stA : 0;
+    rocblas_stride stARes = (argus.unit_check || argus.norm_check) ? stA : 0;
+    rocblas_stride stPRes = (argus.unit_check || argus.norm_check) ? stP : 0;
 
     // check non-supported values 
     // N/A
@@ -263,7 +290,8 @@ void testing_getf2_getrf(Arguments argus)
     size_t size_P = size_t(min(m,n));
     double max_error = 0, gpu_time_used = 0, cpu_time_used = 0;
 
-    size_t size_ARes = argus.unit_check || argus.norm_check ? size_A : 0;
+    size_t size_ARes = (argus.unit_check || argus.norm_check) ? size_A : 0;
+    size_t size_PRes = (argus.unit_check || argus.norm_check) ? size_P : 0;
 
     // check invalid sizes 
     bool invalid_size = (m < 0 || n < 0 || lda < m || bc < 0);
@@ -286,6 +314,7 @@ void testing_getf2_getrf(Arguments argus)
         host_batch_vector<T> hA(size_A,1,bc);
         host_batch_vector<T> hARes(size_ARes,1,bc);
         host_strided_batch_vector<rocblas_int> hIpiv(size_P,1,stP,bc);
+        host_strided_batch_vector<rocblas_int> hIpivRes(size_PRes,1,stPRes,bc);
         host_strided_batch_vector<rocblas_int> hinfo(1,1,1,bc);
         device_batch_vector<T> dA(size_A,1,bc);
         device_strided_batch_vector<rocblas_int> dIpiv(size_P,1,stP,bc);
@@ -307,12 +336,12 @@ void testing_getf2_getrf(Arguments argus)
         // check computations
         if (argus.unit_check || argus.norm_check) 
             getf2_getrf_getError<STRIDED,GETRF,T>(handle, m, n, dA, lda, stA, dIpiv, stP, dinfo, bc, 
-                                          hA, hARes, hIpiv, hinfo, &max_error);
+                                          hA, hARes, hIpiv, hIpivRes, hinfo, &max_error);
 
         // collect performance data
         if (argus.timing) 
-            getf2_getrf_getPerfData<STRIDED,GETRF,T>(handle, m, n, dA, lda, stA, dIpiv, stP, dinfo, bc, pivot,
-                                              hA, hIpiv, hinfo, &gpu_time_used, &cpu_time_used, hot_calls);
+            getf2_getrf_getPerfData<STRIDED,GETRF,T>(handle, m, n, dA, lda, stA, dIpiv, stP, dinfo, bc, 
+                                              hA, hIpiv, hinfo, &gpu_time_used, &cpu_time_used, hot_calls, argus.perf);
     } 
 
     else {
@@ -320,6 +349,7 @@ void testing_getf2_getrf(Arguments argus)
         host_strided_batch_vector<T> hA(size_A,1,stA,bc);
         host_strided_batch_vector<T> hARes(size_ARes,1,stARes,bc);
         host_strided_batch_vector<rocblas_int> hIpiv(size_P,1,stP,bc);
+        host_strided_batch_vector<rocblas_int> hIpivRes(size_PRes,1,stPRes,bc);
         host_strided_batch_vector<rocblas_int> hinfo(1,1,1,bc);
         device_strided_batch_vector<T> dA(size_A,1,stA,bc);
         device_strided_batch_vector<rocblas_int> dIpiv(size_P,1,stP,bc);
@@ -341,12 +371,12 @@ void testing_getf2_getrf(Arguments argus)
         // check computations
         if (argus.unit_check || argus.norm_check) 
             getf2_getrf_getError<STRIDED,GETRF,T>(handle, m, n, dA, lda, stA, dIpiv, stP, dinfo, bc, 
-                                          hA, hARes, hIpiv, hinfo, &max_error);
+                                          hA, hARes, hIpiv, hIpivRes, hinfo, &max_error);
 
         // collect performance data
         if (argus.timing) 
-            getf2_getrf_getPerfData<STRIDED,GETRF,T>(handle, m, n, dA, lda, stA, dIpiv, stP, dinfo, bc, pivot,
-                                              hA, hIpiv, hinfo, &gpu_time_used, &cpu_time_used, hot_calls);
+            getf2_getrf_getPerfData<STRIDED,GETRF,T>(handle, m, n, dA, lda, stA, dIpiv, stP, dinfo, bc, 
+                                              hA, hIpiv, hinfo, &gpu_time_used, &cpu_time_used, hot_calls, argus.perf);
     }
 
     // validate results for rocsolver-test
@@ -385,7 +415,10 @@ void testing_getf2_getrf(Arguments argus)
             }
             rocblas_cout << std::endl;
         }
-        else rocsolver_bench_output(gpu_time_used);
+        else {
+            if (argus.norm_check) rocsolver_bench_output(gpu_time_used,max_error);
+            else rocsolver_bench_output(gpu_time_used);
+        }
     }
 }
   
