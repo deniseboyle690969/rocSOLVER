@@ -187,12 +187,17 @@ void syev_heev_getError(const rocblas_handle handle,
                         Th& hAres,
                         Sh& hD,
                         Sh& hDres,
-                        Sh& hE,
                         Ih& hinfo,
                         Ih& hinfoRes,
                         double* max_err)
 {
-    rocblas_int lwork = 5 * n;
+    constexpr bool COMPLEX = is_complex<T>;
+    using S = decltype(std::real(T{}));
+
+    int sizeE = 3 * n - 1;
+    int lwork = (COMPLEX ? 2 * n - 1 : 0);
+    std::vector<T> work(lwork);
+    std::vector<S> hE(sizeE);
     std::vector<T> A(lda * n * bc);
 
     // input data initialization
@@ -210,7 +215,8 @@ void syev_heev_getError(const rocblas_handle handle,
 
     // CPU lapack
     for(rocblas_int b = 0; b < bc; ++b)
-        cblas_syev_heev<T>(evect, uplo, n, hA[b], lda, hD[b], hE[b], lwork, hinfo[b]);
+        cblas_syev_heev<T>(evect, uplo, n, hA[b], lda, hD[b], work.data(), lwork, hE.data(), sizeE,
+                           hinfo[b]);
 
     // Check info for non-convergence
     *max_err = 0;
@@ -278,14 +284,19 @@ void syev_heev_getPerfData(const rocblas_handle handle,
                            const rocblas_int bc,
                            Th& hA,
                            Sh& hD,
-                           Sh& hE,
                            Ih& hinfo,
                            double* gpu_time_used,
                            double* cpu_time_used,
                            const rocblas_int hot_calls,
                            const bool perf)
 {
-    rocblas_int lwork = 5 * n;
+    constexpr bool COMPLEX = is_complex<T>;
+    using S = decltype(std::real(T{}));
+
+    int sizeE = 3 * n - 1;
+    int lwork = (COMPLEX ? 2 * n - 1 : 0);
+    std::vector<T> work(lwork);
+    std::vector<S> hE(sizeE);
     std::vector<T> A;
 
     if(!perf)
@@ -295,7 +306,8 @@ void syev_heev_getPerfData(const rocblas_handle handle,
         // cpu-lapack performance (only if not in perf mode)
         *cpu_time_used = get_time_us_no_sync();
         for(rocblas_int b = 0; b < bc; ++b)
-            cblas_syev_heev<T>(evect, uplo, n, hA[b], lda, hD[b], hE[b], lwork, hinfo[b]);
+            cblas_syev_heev<T>(evect, uplo, n, hA[b], lda, hD[b], work.data(), lwork, hE.data(),
+                               sizeE, hinfo[b]);
         *cpu_time_used = get_time_us_no_sync() - *cpu_time_used;
     }
 
@@ -417,7 +429,6 @@ void testing_syev_heev(Arguments& argus)
 
     // memory allocations (all cases)
     // host
-    host_strided_batch_vector<S> hE(5 * n, 1, 5 * n, bc);
     host_strided_batch_vector<S> hD(size_D, 1, stD, bc);
     host_strided_batch_vector<rocblas_int> hinfo(1, 1, 1, bc);
     host_strided_batch_vector<rocblas_int> hinfoRes(1, 1, 1, bc);
@@ -458,7 +469,7 @@ void testing_syev_heev(Arguments& argus)
         if(argus.unit_check || argus.norm_check)
         {
             syev_heev_getError<STRIDED, T>(handle, evect, uplo, n, dA, lda, stA, dD, stD, dE, stE,
-                                           dinfo, bc, hA, hAres, hD, hDres, hE, hinfo, hinfoRes,
+                                           dinfo, bc, hA, hAres, hD, hDres, hinfo, hinfoRes,
                                            &max_error);
         }
 
@@ -466,7 +477,7 @@ void testing_syev_heev(Arguments& argus)
         if(argus.timing)
         {
             syev_heev_getPerfData<STRIDED, T>(handle, evect, uplo, n, dA, lda, stA, dD, stD, dE,
-                                              stE, dinfo, bc, hA, hD, hE, hinfo, &gpu_time_used,
+                                              stE, dinfo, bc, hA, hD, hinfo, &gpu_time_used,
                                               &cpu_time_used, hot_calls, argus.perf);
         }
     }
@@ -497,7 +508,7 @@ void testing_syev_heev(Arguments& argus)
         if(argus.unit_check || argus.norm_check)
         {
             syev_heev_getError<STRIDED, T>(handle, evect, uplo, n, dA, lda, stA, dD, stD, dE, stE,
-                                           dinfo, bc, hA, hAres, hD, hDres, hE, hinfo, hinfoRes,
+                                           dinfo, bc, hA, hAres, hD, hDres, hinfo, hinfoRes,
                                            &max_error);
         }
 
@@ -505,7 +516,7 @@ void testing_syev_heev(Arguments& argus)
         if(argus.timing)
         {
             syev_heev_getPerfData<STRIDED, T>(handle, evect, uplo, n, dA, lda, stA, dD, stD, dE,
-                                              stE, dinfo, bc, hA, hD, hE, hinfo, &gpu_time_used,
+                                              stE, dinfo, bc, hA, hD, hinfo, &gpu_time_used,
                                               &cpu_time_used, hot_calls, argus.perf);
         }
     }
