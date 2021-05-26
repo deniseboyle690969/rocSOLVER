@@ -263,14 +263,15 @@ void sygv_hegv_getError(const rocblas_handle handle,
                         double* max_err,
                         const bool singular)
 {
+    constexpr bool COMPLEX = is_complex<T>;
     using S = decltype(std::real(T{}));
-    host_strided_batch_vector<T> A(lda * n, 1, lda * n, bc);
-    host_strided_batch_vector<T> B(ldb * n, 1, ldb * n, bc);
 
-    rocblas_int lwork = (is_complex<T> ? 2 * n - 1 : 3 * n - 1);
-    rocblas_int lrwork = (is_complex<T> ? 3 * n - 2 : 0);
+    rocblas_int lwork = (COMPLEX ? 2 * n - 1 : 3 * n - 1);
+    rocblas_int lrwork = (COMPLEX ? 3 * n - 2 : 0);
     std::vector<T> work(lwork);
     std::vector<S> rwork(lrwork);
+    host_strided_batch_vector<T> A(lda * n, 1, lda * n, bc);
+    host_strided_batch_vector<T> B(ldb * n, 1, ldb * n, bc);
 
     // input data initialization
     sygv_hegv_initData<true, true, T>(handle, itype, evect, n, dA, lda, stA, dB, ldb, stB, bc, hA,
@@ -406,14 +407,15 @@ void sygv_hegv_getPerfData(const rocblas_handle handle,
                            const bool perf,
                            const bool singular)
 {
+    constexpr bool COMPLEX = is_complex<T>;
     using S = decltype(std::real(T{}));
-    host_strided_batch_vector<T> A(1, 1, 1, 1);
-    host_strided_batch_vector<T> B(1, 1, 1, 1);
 
-    rocblas_int lwork = (is_complex<T> ? 2 * n - 1 : 3 * n - 1);
-    rocblas_int lrwork = (is_complex<T> ? 3 * n - 2 : 0);
+    rocblas_int lwork = (COMPLEX ? 2 * n - 1 : 3 * n - 1);
+    rocblas_int lrwork = (COMPLEX ? 3 * n - 2 : 0);
     std::vector<T> work(lwork);
     std::vector<S> rwork(lrwork);
+    host_strided_batch_vector<T> A(1, 1, 1, 1);
+    host_strided_batch_vector<T> B(1, 1, 1, 1);
 
     if(!perf)
     {
