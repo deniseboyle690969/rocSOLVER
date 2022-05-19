@@ -26,7 +26,7 @@ const vector<vector<printable_char>> op_range
 // for checkin_lapack tests
 const vector<vector<int>> size_range = {
     // quick return
-    {0, 1, 1, 0, 10, 1, 1},
+    {0, 1, 1, 0, 10, 1, 0},
     // invalid
     {-1, 1, 1, 0, 10, 1, 1},
     {10, 5, 10, 0, 10, 1, 1},
@@ -173,13 +173,10 @@ TEST_P(HEEVX, strided_batched__double_complex)
     run_tests<false, true, rocblas_double_complex>();
 }
 
-// daily_lapack tests normal execution with medium to large sizes
 INSTANTIATE_TEST_SUITE_P(daily_lapack, SYEVX, Combine(ValuesIn(large_size_range), ValuesIn(op_range)));
 
-INSTANTIATE_TEST_SUITE_P(daily_lapack, HEEVX, Combine(ValuesIn(large_size_range), ValuesIn(op_range)));
-
-// checkin_lapack tests normal execution with small sizes, invalid sizes,
-// quick returns, and corner cases
 INSTANTIATE_TEST_SUITE_P(checkin_lapack, SYEVX, Combine(ValuesIn(size_range), ValuesIn(op_range)));
+
+INSTANTIATE_TEST_SUITE_P(daily_lapack, HEEVX, Combine(ValuesIn(large_size_range), ValuesIn(op_range)));
 
 INSTANTIATE_TEST_SUITE_P(checkin_lapack, HEEVX, Combine(ValuesIn(size_range), ValuesIn(op_range)));
